@@ -25,8 +25,7 @@ jobs:
 
       - name: Build package
         run: |
-          # تأكد من أن setup.py موجود داخل مجلد nuclearbomb/
-          # إذا كان setup.py في الجذر، غيّر المسار إلى .
+          # نمرر مسار مجلد nuclearbomb/ مباشرة للأمر build
           python -m build --wheel --sdist --outdir dist/ nuclearbomb/
 
       - name: Publish to PyPI
