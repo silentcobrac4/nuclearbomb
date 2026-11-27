@@ -1,0 +1,80 @@
+name: Build and Publish NuclearBomb
+
+on:
+  push:
+    paths:
+      - "nuclearbomb_real_v0.2.0.zip"
+      - ".github/workflows/publish.yml"
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Locate ZIP archive
+        id: archive
+        shell: bash
+        run: |
+          ZIP_FILE="nuclearbomb_real_v0.2.0.zip"
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: $ZIP_FILE was not found in the repository root."
+            echo "Upload the ZIP file to the top level of your GitHub repository."
+            exit 1
+          fi
+          echo "zip_file=$ZIP_FILE" >> "$GITHUB_OUTPUT"
+
+      - name: Extract project ZIP
+        run: |
+          mkdir -p extracted
+          unzip -q "${{ steps.archive.outputs.zip_file }}" -d extracted
+          echo "Extracted project files:"
+          find extracted -maxdepth 3 -type f | sort
+
+      - name: Verify Python project structure
+        run: |
+          test -f extracted/pyproject.toml
+          test -f extracted/README.md
+          test -d extracted/src/nuclearbomb
+          test -f extracted/src/nuclearbomb/__init__.py
+
+      - name: Install build tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine
+
+      - name: Build package
+        working-directory: extracted
+        run: python -m build
+
+      - name: Check package
+        working-directory: extracted
+        run: python -m twine check dist/*
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuclearbomb-dist
+          path: extracted/dist/*
+          if-no-files-found: error
+
+      - name: Publish to PyPI
+        if: github.event_name == 'release'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          password: ${{ secrets.PYPI_API_TOKEN }}
+          packages-dir: extracted/dist/
+          
